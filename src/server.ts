@@ -12,6 +12,7 @@ import path from 'path';
 import bancoImagenesRoutes from './routes/bancoImagenesRoutes';
 import empresaRoutes from './routes/empresaRoutes'
 import solicitudTrabajoRoutes from './routes/solicitudTrabajoRoutes';
+import excelRoutes from './routes/excelRoutes'
 
 // ⬆️ Setup inicial
 dotenv.config();
@@ -38,6 +39,7 @@ app.use('/api/rutas', rutaRoutes);
 app.use('/api/solicitud-trabajo', solicitudTrabajoRoutes);
 app.use('/api/pqrs', pqrsRoutes);
 app.use('/api/auth', authRouter);
+app.use('/api/excel', excelRoutes);
 
 
 export default app

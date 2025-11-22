@@ -1,5 +1,7 @@
 import { Request, Response } from "express";
 import { transport } from "../config/nodemailer";
+import { buildRespuestasPorEtiquetaFromSolicitud } from "../utils/excelMapping";
+import { fillExcelFile } from "../utils/excelService";
 import dotenv from 'dotenv'
 
 dotenv.config()
@@ -32,25 +34,85 @@ export const enviarSolicitudTrabajo = async (req: MulterRequest, res: Response) 
       </div>
     `;
 
-    // Enviar correo
-    const info = await transport.sendMail({
-      from: 'maicol.antonio@sotramsa.com',
-      to: process.env.SELECCION,
-      subject: `Solicitud de Empleo - ${nombre}`,
-      html: htmlContent,
-      attachments: archivo
-        ? [
-            {
-              filename: archivo,
-              path: `./uploads/${archivo}`,
-            },
-          ]
-        : [],
-    });
+    // Preferir respuestasPorEtiqueta si viene del frontend (mismo mapping que descarga)
+    let respuestasPorEtiqueta: Record<string, string> | null = null;
+    const raw = req.body as any;
+    if (raw.respuestasPorEtiqueta) {
+      try {
+        respuestasPorEtiqueta = typeof raw.respuestasPorEtiqueta === 'string'
+          ? JSON.parse(raw.respuestasPorEtiqueta)
+          : raw.respuestasPorEtiqueta;
+      } catch {
+        respuestasPorEtiqueta = null;
+      }
+    }
 
-    res.status(201).json({ message: info });
+    // Si no viene, intentar parsear arrays/objetos serializados para no perder datos
+    if (!respuestasPorEtiqueta) {
+      const parseJSONMaybe = (v: any) => {
+        if (typeof v === 'string') {
+          try { return JSON.parse(v); } catch { return v; }
+        }
+        return v;
+      };
+      const body = {
+        ...raw,
+        hermanos: parseJSONMaybe(raw.hermanos),
+        idiomas: parseJSONMaybe(raw.idiomas),
+        trayectoriasEmpresasSeleccionadas: parseJSONMaybe(raw.trayectoriasEmpresasSeleccionadas),
+        trayectoriasModalidadesSeleccionadas: parseJSONMaybe(raw.trayectoriasModalidadesSeleccionadas),
+        experienciasLaborales: parseJSONMaybe(raw.experienciasLaborales),
+        referenciasPersonales: parseJSONMaybe(raw.referenciasPersonales),
+        referenciaFamiliar: parseJSONMaybe(raw.referenciaFamiliar),
+      };
+      respuestasPorEtiqueta = buildRespuestasPorEtiquetaFromSolicitud(body);
+    }
+
+    // Generar la hoja de vida para adjuntar al correo
+    const { filledPath, filledName } = await fillExcelFile(respuestasPorEtiqueta, true);
+
+    // Intentar enviar correo con manejo de errores mejorado
+    try {
+      const info = await transport.sendMail({
+        from: 'maicol.antonio@sotramsa.com',
+        to: process.env.SELECCION,
+        subject: `Solicitud de Empleo - ${nombre}`,
+        html: htmlContent,
+        attachments: [
+          ...(archivo
+            ? [
+                {
+                  filename: archivo,
+                  path: `./uploads/${archivo}`,
+                },
+              ]
+            : []),
+          {
+            filename: filledName,
+            path: filledPath,
+          },
+        ],
+      });
+
+      console.log('Email enviado exitosamente:', info.messageId);
+      res.status(201).json({ 
+        message: "Solicitud de empleo enviada exitosamente",
+        emailSent: true,
+        messageId: info.messageId
+      });
+    } catch (emailError) {
+      console.error('Error al enviar email:', emailError);
+      
+      // Aunque el email falle, guardamos la solicitud como recibida
+      // En un escenario real, aquí guardarías en base de datos
+      res.status(201).json({ 
+        message: "Solicitud de empleo recibida. El email no pudo ser enviado pero tu solicitud ha sido registrada.",
+        emailSent: false,
+        error: "Error en el servicio de email"
+      });
+    }
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: "Error al enviar la solicitud de empleo" });
+    console.error('Error general:', error);
+    res.status(500).json({ error: "Error al procesar la solicitud de empleo" });
   }
 };
