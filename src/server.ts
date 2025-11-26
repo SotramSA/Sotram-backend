@@ -13,6 +13,7 @@ import bancoImagenesRoutes from './routes/bancoImagenesRoutes';
 import empresaRoutes from './routes/empresaRoutes'
 import solicitudTrabajoRoutes from './routes/solicitudTrabajoRoutes';
 import excelRoutes from './routes/excelRoutes'
+import { transport } from './config/nodemailer'
 
 // ⬆️ Setup inicial
 dotenv.config();
@@ -41,5 +42,14 @@ app.use('/api/pqrs', pqrsRoutes);
 app.use('/api/auth', authRouter);
 app.use('/api/excel', excelRoutes);
 
+
+// Verificar conexión SMTP al iniciar el servidor (útil para Render)
+transport.verify()
+  .then(() => {
+    console.log('✅ SMTP listo: conexión verificada con', process.env.SMTP_HOST, 'puerto', process.env.SMTP_PORT)
+  })
+  .catch(err => {
+    console.error('❌ SMTP verificación falló:', err?.code || err?.message || err)
+  })
 
 export default app

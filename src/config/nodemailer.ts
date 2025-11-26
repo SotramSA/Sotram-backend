@@ -4,21 +4,32 @@ import dotenv from 'dotenv'
 dotenv.config()
 
 const config = () => {
+    const host = process.env.SMTP_HOST
+    const port = Number(process.env.SMTP_PORT || 587)
+    const secure = port === 465 // true solo para 465 (SSL). 587 usa STARTTLS.
+
     return {
-        host: process.env.SMTP_HOST,
-        port: +process.env.SMTP_PORT!,
-        secure: true, // true para puerto 465, false para otros puertos
+        host,
+        port,
+        secure,
         auth: {
             user: process.env.SMTP_USER,
-            pass: process.env.SMTP_PASS
+            pass: process.env.SMTP_PASS,
         },
-        authMethod: 'PLAIN', // Especificar método de autenticación
+        // No forzar authMethod; dejar que el servidor negocie (LOGIN/PLAIN)
+        // Mejorar compatibilidad con proveedores que requieren STARTTLS en 587
+        requireTLS: !secure,
         tls: {
-            rejectUnauthorized: false, // Para servidores con certificados autofirmados
-            servername: process.env.SMTP_HOST // Especificar el nombre del servidor
+            // Mantener flexibilidad para certificados intermedios/self-signed en algunos proveedores
+            rejectUnauthorized: false,
+            servername: host,
         },
-        debug: true, // Habilitar debug para ver más información
-        logger: true // Habilitar logging
+        // Evitar quedarnos colgados en entorno de producción cuando el proveedor o puerto está bloqueado
+        connectionTimeout: 20000, // 20s
+        socketTimeout: 20000, // 20s
+        // Útil para diagnósticos en producción; puedes desactivar si hace ruido en logs
+        debug: true,
+        logger: true,
     }
 }
 
