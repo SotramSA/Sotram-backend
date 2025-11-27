@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import axios from "axios";
 import PQRS from "../models/Pqrs";
-import { transport } from "../config/nodemailer";
+import { sendEmail } from "../utils/emailService";
 
 
 import dotenv from 'dotenv'
@@ -81,18 +81,23 @@ export const createPQRS = async (req: MulterRequest, res: Response) => {
         console.error('Error descargando archivo de Cloudinary:', err);
       }
     }
-    const info = await transport.sendMail({
+    const result = await sendEmail({
       from: 'maicol.antonio@sotramsa.com',
-      to: process.env.PQRS,
+      to: process.env.PQRS!,
       subject: `PQRS - ${asunto}`,
       html: htmlContent,
       attachments,
-    });
+    })
     
 
     await nuevaPQRS.save();
 
-    res.status(201).json({ message: info });
+    if (result.ok) {
+      res.status(201).json({ message: (result as any).info })
+    } else {
+      console.error('Error al enviar email:', (result as any).error)
+      res.status(201).json({ message: 'PQRS recibida, pero falló envío de email', emailSent: false, error: (result as any).error })
+    }
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Error al crear PQRS" });

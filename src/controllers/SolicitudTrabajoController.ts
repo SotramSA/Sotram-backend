@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { transport } from "../config/nodemailer";
+import { sendEmail } from "../utils/emailService";
 import { buildRespuestasPorEtiquetaFromSolicitud } from "../utils/excelMapping";
 import { fillExcelFile } from "../utils/excelService";
 import dotenv from 'dotenv'
@@ -72,44 +72,40 @@ export const enviarSolicitudTrabajo = async (req: MulterRequest, res: Response) 
     const { filledPath, filledName } = await fillExcelFile(respuestasPorEtiqueta, true);
 
     // Intentar enviar correo con manejo de errores mejorado
-    try {
-      const info = await transport.sendMail({
-        from: 'maicol.antonio@sotramsa.com',
-        to: process.env.SELECCION,
-        subject: `Solicitud de Empleo - ${nombre}`,
-        html: htmlContent,
-        attachments: [
-          ...(archivo
-            ? [
-                {
-                  filename: archivo,
-                  path: `./uploads/${archivo}`,
-                },
-              ]
-            : []),
-          {
-            filename: filledName,
-            path: filledPath,
-          },
-        ],
-      });
+    const result = await sendEmail({
+      from: 'maicol.antonio@sotramsa.com',
+      to: process.env.SELECCION!,
+      subject: `Solicitud de Empleo - ${nombre}`,
+      html: htmlContent,
+      attachments: [
+        ...(archivo
+          ? [
+              {
+                filename: archivo,
+                path: `./uploads/${archivo}`,
+              },
+            ]
+          : []),
+        {
+          filename: filledName,
+          path: filledPath,
+        },
+      ],
+    })
 
-      console.log('Email enviado exitosamente:', info.messageId);
-      res.status(201).json({ 
+    if (result.ok) {
+      res.status(201).json({
         message: "Solicitud de empleo enviada exitosamente",
         emailSent: true,
-        messageId: info.messageId
-      });
-    } catch (emailError) {
-      console.error('Error al enviar email:', emailError);
-      
-      // Aunque el email falle, guardamos la solicitud como recibida
-      // En un escenario real, aquí guardarías en base de datos
-      res.status(201).json({ 
+        messageId: (result as any).info?.messageId
+      })
+    } else {
+      console.error('Error al enviar email:', (result as any).error)
+      res.status(201).json({
         message: "Solicitud de empleo recibida. El email no pudo ser enviado pero tu solicitud ha sido registrada.",
         emailSent: false,
-        error: "Error en el servicio de email"
-      });
+        error: (result as any).error || "Error en el servicio de email"
+      })
     }
   } catch (error) {
     console.error('Error general:', error);
