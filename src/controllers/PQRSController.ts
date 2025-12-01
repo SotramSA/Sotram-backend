@@ -82,7 +82,7 @@ export const createPQRS = async (req: MulterRequest, res: Response) => {
       }
     }
     const result = await sendEmail({
-      from: 'maicol.antonio@sotramsa.com',
+      from: process.env.RESEND_FROM || 'maicol.antonio@sotramsa.com',
       to: process.env.PQRS!,
       subject: `PQRS - ${asunto}`,
       html: htmlContent,

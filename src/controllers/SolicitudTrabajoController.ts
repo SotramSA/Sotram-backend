@@ -73,7 +73,7 @@ export const enviarSolicitudTrabajo = async (req: MulterRequest, res: Response) 
 
     // Intentar enviar correo con manejo de errores mejorado
     const result = await sendEmail({
-      from: 'maicol.antonio@sotramsa.com',
+      from: process.env.RESEND_FROM || 'maicol.antonio@sotramsa.com',
       to: process.env.SELECCION!,
       subject: `Solicitud de Empleo - ${nombre}`,
       html: htmlContent,
