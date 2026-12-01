@@ -1,4 +1,5 @@
 import express from 'express'
+import mongoose from 'mongoose'
 import dotenv from 'dotenv'
 import cors from 'cors'
 import { corsConfig } from './config/cors'
@@ -21,6 +22,13 @@ dotenv.config();
 connectDB();
 const app = express();
 
+// Estado del servidor. El frontend la llama al abrir la página para "despertar" el
+// servicio en Render (plan gratuito) antes de que el usuario la necesite. Va antes de
+// morgan para no llenar el log y admite cualquier origen porque no expone datos.
+app.get(['/health', '/api/health'], cors(), (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ status: 'ok', db: mongoose.connection.readyState === 1 ? 'conectada' : 'conectando', uptime: Math.round(process.uptime()) });
+});
 
 // 1. CORS primero
 app.use(cors(corsConfig));

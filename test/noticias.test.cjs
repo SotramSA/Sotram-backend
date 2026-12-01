@@ -143,3 +143,27 @@ test('publicar o pasar a borrador y errores internos', async () => {
     Noticia.find = originalFind;
   }
 });
+
+test('el endpoint /health responde sin autenticación y desde cualquier origen', async () => {
+  // Valores ficticios: el servidor completo exige estas variables al cargar.
+  for (const [key, value] of Object.entries({ DATABASE_URL: 'mongodb://127.0.0.1:1/prueba', CLOUDINARY_CLOUD_NAME: 'demo', CLOUDINARY_API_KEY: 'x', CLOUDINARY_API_SECRET: 'x', RESEND_API_KEY: 're_prueba' })) {
+    process.env[key] = process.env[key] || value;
+  }
+  const mongoose = require('mongoose');
+  const originalConnect = mongoose.connect;
+  mongoose.connect = async () => ({ connection: { host: 'prueba', port: 0 } });
+  const app = require('../dist/server').default;
+  const server = app.listen(0);
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    for (const path of ['/health', '/api/health']) {
+      const response = await fetch(base + path, { headers: { origin: 'https://otro-sitio.example' } });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('access-control-allow-origin'), '*');
+      assert.equal((await response.json()).status, 'ok');
+    }
+  } finally {
+    server.close();
+    mongoose.connect = originalConnect;
+  }
+});
