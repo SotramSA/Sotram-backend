@@ -14,6 +14,7 @@ import empresaRoutes from './routes/empresaRoutes'
 import solicitudTrabajoRoutes from './routes/solicitudTrabajoRoutes';
 import excelRoutes from './routes/excelRoutes'
 import testEmailRoutes from './routes/testEmailRoutes'
+import noticiasRoutes from './routes/noticiasRoutes'
 
 // ⬆️ Setup inicial
 dotenv.config();
@@ -42,5 +43,6 @@ app.use('/api/pqrs', pqrsRoutes);
 app.use('/api/auth', authRouter);
 app.use('/api/excel', excelRoutes);
 app.use('/api/test-email', testEmailRoutes);
+app.use('/api/noticias', noticiasRoutes);
 
 export default app
